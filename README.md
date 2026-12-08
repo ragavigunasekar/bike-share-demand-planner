@@ -239,7 +239,7 @@ The screenshots below show the dashboard and its model-specific forecast views.
 
 ## Demo Video
 
-The final edited demo video was not attached with the screenshots, so it has not been copied into this repository or assessed for size. **Video link:** pending receipt of the final video and your review. If the file is too large for the repository, see [docs/demo/README.md](docs/demo/README.md) for hosting instructions. No video URL is available yet.
+Watch the [Bike Share Demand Planner demo video](https://drive.google.com/file/d/1fvHTwkX3z5L2xy6waktNO2U0VIy8gxDC/view?usp=drive_link) on Google Drive. See [docs/demo/README.md](docs/demo/README.md) for hosting guidance.
 
 ## Limitations
 
