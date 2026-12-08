@@ -1,0 +1,4 @@
+model,MAE,RMSE,validation_observations,runtime_seconds,validation_start,validation_end,training_end_exclusive,configuration,notes,selected_by_validation,final_test_start_date
+HistGradientBoosting,48.99253321602135,72.9069732276184,335,1.1718844000006357,2012-11-06,2012-11-19,2012-11-06,HGB deeper,Configuration selected on the earlier rolling tuning window.,True,2012-12-04
+Same hour last week,59.734328358208955,95.46972638861189,335,0.1204238999998779,2012-11-06,2012-11-19,2012-11-06,Exact 7-day lag with existing earlier-history fallback,"Forecast every validation day, then reveal its actuals for the next day.",False,2012-12-04
+"SARIMAX (1,0,0)x(1,0,0,24)",77.83315127490732,114.63377552793511,335,23.43431479999981,2012-11-06,2012-11-19,2012-11-06,Converged seasonal autoregressive state-space model,Fit before validation; filter extended after each complete 24-hour forecast.,False,2012-12-04

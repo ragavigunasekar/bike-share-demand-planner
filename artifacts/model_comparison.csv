@@ -1,0 +1,4 @@
+model,MAE,RMSE,test_observations,runtime_seconds,notes
+Same hour last week,62.8820895522388,110.18367975150444,670,0.17828259999987495,Seasonal-naive benchmark; exact prior-week hour with earlier-history fallback
+HistGradientBoosting (selected),43.67627702528078,72.27078491069524,670,1.258158199999798,Calendar + past demand; no future weather
+"SARIMAX (1,0,0)x(1,0,0,24)",59.63455272922718,86.7641391342788,670,27.126776800000243,Converged seasonal autoregressive state-space model; missing hours retained; daily filter extension
