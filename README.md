@@ -1,101 +1,203 @@
-# Bike Share Demand Planner with Explainable Forecasts
+# Bike Share Demand Planner
 
-A CPU-friendly, leakage-aware prototype for 24-hour-ahead bike rental forecasting using the UCI Bike Sharing hourly dataset.
+A reproducible bike-rental forecasting project built around the UCI Bike Sharing hourly dataset. It compares a seasonal-naive benchmark, a HistGradientBoosting model, and a seasonal SARIMAX model, then presents 24-hour forecasts and model-specific explanations in a Streamlit dashboard.
 
-## 1. Setup
+The evaluation is chronological and leakage-aware: each forecast date is predicted as a complete 24-hour block, and that date's observed rentals are added to history only after all of its predictions have been made.
 
-Python 3.10+ is recommended.
+## Project highlights
+
+- Reproducible data download, training, validation, and evaluation scripts.
+- Rolling day-ahead forecasts with explicit treatment of missing hourly observations.
+- Validation-based model and configuration selection, kept separate from the final test period.
+- A Streamlit dashboard for comparing forecasts, known actuals, metrics, and model-specific explanations.
+- Saved prediction, comparison, tuning, and metadata artifacts for inspecting the reported results.
+
+## Quick start
+
+Run commands from the repository root. Python 3.10 or later is recommended.
+
+### Clone the repository
+
+**Windows PowerShell**
+
+```powershell
+git clone https://github.com/ragavigunasekar/bike-share-demand-planner.git
+Set-Location bike-share-demand-planner
+```
+
+**macOS / Linux**
 
 ```bash
-python -m venv .venv
-# Windows:
-.venv\Scripts\activate
-# macOS/Linux:
-source .venv/bin/activate
+git clone https://github.com/ragavigunasekar/bike-share-demand-planner.git
+cd bike-share-demand-planner
+```
 
-pip install -r requirements.txt
+### Create an environment and install dependencies
+
+**Windows PowerShell**
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
+
+**macOS / Linux**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+The repository includes the hourly dataset and the saved artifacts used by the dashboard. If `data/hour.csv` is missing, download and extract the official UCI dataset with:
+
+```text
 python download_data.py
 ```
 
-## 2. Run the experiment
+### Reproduce the final experiment
 
-```bash
+```text
 python -m src.pipeline
 ```
 
-This creates `artifacts/` containing:
-- rolling predictions for all 24 hours on each of the final 28 calendar days
-- model comparison metrics and runtime
-- validation tuning results
-- the selected model and metadata
+This regenerates the final model comparison, HGB tuning results, rolling test predictions, fitted HGB model, and metadata under `artifacts/`.
 
-Then launch the dashboard:
+The separate pre-test model-selection experiment can be reproduced with:
 
-```bash
+```text
+python -m src.validation_comparison
+```
+
+It writes its earlier HGB configuration-tuning and model-family validation results to `artifacts/model_selection_tuning.csv` and `artifacts/model_selection_validation.csv`. Neither experiment requires or uses a test-based model-selection step.
+
+### Launch the dashboard
+
+```text
 streamlit run app.py
 ```
 
-## 3. Forecast-time information and leakage policy
+The dashboard reads `data/hour.csv` and the saved files in `artifacts/`. It provides a date and model selector, a forecast-versus-actual chart, test metrics, peak-hour summaries, model-specific explanations, and a comparison/tuning view. Missing actual rentals are displayed as missing, not as zero.
 
-The final 28 calendar days are held out as the test period. Model training and tuning happen strictly before that period; the final 14 pre-test days are used for tuning. Each test date is forecast as a full 24-hour block. Actual rentals from a test date are added to history only after all 24 predictions for that date have been generated; they may be used for the following date's forecast. Metrics use only timestamps with known actual counts. The supplied data has 165 missing hourly timestamps overall and 670 known actuals among the 672 final test hours.
+## Project structure
 
-The primary feature model uses calendar information known in advance and lagged rental counts observed before the forecast day. The source dataset contains realised weather observations, not archived weather forecasts. Those realised weather values are therefore excluded rather than pretending that tomorrow's weather was known. `casual` and `registered` are also excluded because they sum to the target `cnt`.
+```text
+.
+├── app.py
+├── download_data.py
+├── requirements.txt
+├── EXPLANATION_METHOD.md
+├── src/
+│   ├── pipeline.py
+│   └── validation_comparison.py
+├── data/
+│   └── hour.csv
+└── artifacts/
+    ├── best_model.joblib
+    ├── metadata.json
+    ├── model_comparison.csv
+    ├── tuning_results.csv
+    ├── model_selection_tuning.csv
+    ├── model_selection_validation.csv
+    └── *_test_predictions.csv
+```
 
-## 4. Models and tuning
+## Models and forecasting procedure
 
-The experiment compares:
-1. Same-hour-last-week seasonal-naive baseline, with an earlier-history fallback if a prior-week timestamp is missing.
-2. HistGradientBoostingRegressor with calendar and past-demand features.
-3. SARIMAX with hourly and 24-hour seasonal autoregressive structure, retaining absent hourly timestamps as missing values.
+| Model | Approach |
+|---|---|
+| Same-hour-last-week baseline | Copies the value from the same hour seven days earlier. If that timestamp is missing, it falls back to the latest earlier observation at that hour, then to the mean of prior history. |
+| HistGradientBoosting | Uses calendar features and past demand, including 24-, 168-, and 336-hour lags and rolling historical means. The saved final configuration is `max_iter=200`, `max_leaf_nodes=31`, `l2_regularization=1.0`, `learning_rate=0.08`, and `random_state=42`. |
+| SARIMAX | Uses `order=(1, 0, 0)` and `seasonal_order=(1, 0, 0, 24)` to model hourly demand and 24-hour seasonal structure. The fitted filter is extended with each completed day without refitting. |
 
-Three HistGradientBoosting configurations vary iteration count, tree leaf capacity and regularisation. The best validation MAE configuration is refitted on all pre-test data and evaluated on the untouched final 28 days.
+The final SARIMAX specification is the simpler seasonal autoregressive replacement for an earlier, more complex `(1, 0, 1) × (1, 0, 1, 24)` attempt, which did not converge in the recorded CPU run and produced numerical warnings during daily updates. The current pipeline checks convergence and stops rather than reporting SARIMAX metrics if the fitted model does not converge; the saved run records successful convergence.
 
-The originally requested SARIMAX `(1,0,1) × (1,0,1,24)` did not converge in the CPU run and emitted numerical warnings during its daily updates. It was replaced with the simpler seasonal autoregressive SARIMAX `(1,0,0) × (1,0,0,24)`: this converged, retains a classical hourly time-series model with a 24-hour seasonal component, and is extended with each completed day (`extend`, without refitting). Missing timestamps remain NaN. The pipeline records each model's test-forecast runtime, each tuning run's runtime, and total elapsed time in its output.
+## Validation, test design, and leakage prevention
 
-### Pre-test model-family selection
+### Earlier pre-test model selection
 
-The reproducible `python -m src.validation_comparison` experiment uses two earlier chronological windows, both strictly before the existing final tuning window (Nov 20-Dec 3, 2012) and untouched test period (Dec 4-31, 2012):
+The standalone `src.validation_comparison` experiment uses two chronological windows that both precede the final tuning and test periods:
 
-- HGB configuration tuning: Oct 23-Nov 5, with training strictly before Oct 23.
-- Cross-family selection: Nov 6-19, with all model history/training strictly before Nov 6.
+1. **HGB configuration tuning: Oct 23–Nov 5, 2012.** Candidate configurations are trained using data strictly before Oct 23. The deeper configuration was selected by MAE from 300 known hourly actuals.
+2. **Model-family validation: Nov 6–19, 2012.** Each model is initialized or trained using data strictly before Nov 6; validation dates are forecast one at a time, with each date's actuals added only after its full 24-hour forecast. The HGB configuration was fixed using the earlier tuning window. This comparison has 335 known actuals across 336 hourly slots and selects the model family by validation MAE (RMSE breaks a tie).
 
-For both windows, each forecast date is predicted as a complete 24-hour block; that date's recorded rentals are incorporated only before forecasting the next date. Evaluation ignores missing actuals, and weather is not used. The family comparison contains 335 known actuals from 336 hourly slots. SARIMAX retains missing hours as NaN and extends its fitted state after each completed day.
-
-The earlier HGB tuning selected the deeper configuration (`max_iter=200`, `max_leaf_nodes=31`, `l2_regularization=1.0`) by MAE (54.420; RMSE 94.821 across 300 known hours). The separate family-selection results were:
-
-| Model | Validation MAE | Validation RMSE | Runtime |
+| Model-family validation | MAE | RMSE | Runtime |
 |---|---:|---:|---:|
-| HistGradientBoosting (deeper configuration) | 48.993 | 72.907 | 1.172 s |
-| Same hour last week | 59.734 | 95.470 | 0.120 s |
-| SARIMAX `(1,0,0) × (1,0,0,24)` | 77.833 | 114.634 | 23.434 s |
+| HistGradientBoosting (deeper configuration) | 48.99 | 72.91 | 1.172 s |
+| Same hour last week | 59.73 | 95.47 | 0.120 s |
+| SARIMAX `(1,0,0) × (1,0,0,24)` | 77.83 | 114.63 | 23.434 s |
 
-HistGradientBoosting is selected by this validation comparison because it has the lowest MAE and RMSE; this conclusion is based on the Nov 6-19 validation window, not the final test results. The baseline is fastest and remains a useful simple comparator; SARIMAX is substantially slower in this run and has higher error. Exact per-run values are saved separately in `artifacts/model_selection_tuning.csv` and `artifacts/model_selection_validation.csv`. This experiment does not modify the final test predictions, final test metrics, or final split.
+The validation comparison selects HistGradientBoosting. The times are the recorded runtimes from that validation run; HGB timing includes fitting and validation forecasting, baseline timing covers its forecasts, and SARIMAX timing includes fitting and validation forecasting.
 
-## 5. Explainability
+The earlier HGB configuration-tuning results are:
 
-For HistGradientBoosting, the dashboard performs a model counterfactual: it replaces the five historical-demand inputs with their same-weekday-and-hour medians from pre-test training history and recomputes the model output. The dashboard verifies that the cited inputs change predictions and reports how many hours changed. The difference is a quantified, model-faithful sensitivity check, not a causal effect. Baseline explanations describe its copy-forward/fallback rule; SARIMAX explanations describe its hourly and daily seasonal structure without claiming explicit calendar effects. The app flags holidays, limited history, and unmodelled weather or exceptional conditions.
+| Configuration | `max_iter` | `max_leaf_nodes` | `l2_regularization` | MAE | RMSE | Known actuals |
+|---|---:|---:|---:|---:|---:|---:|
+| Compact | 120 | 15 | 1.0 | 60.40 | 104.98 | 300 |
+| Deeper | 200 | 31 | 1.0 | 54.42 | 94.82 | 300 |
+| Regularized | 200 | 15 | 5.0 | 54.46 | 94.45 | 300 |
 
-## 6. Important limitations
+The deeper configuration was chosen by MAE, as defined by the experiment; the regularized configuration has a slightly lower RMSE in this tuning window.
 
-- The data are city-wide totals, not station-level rentals; recommendations are operational prompts, not station-specific dispatch plans.
-- The data cover only 2011–2012 and may not represent present-day travel patterns.
-- No archived next-day weather forecast is included, so weather is intentionally omitted.
-- Counterfactual feature replacement is a local sensitivity analysis; correlated features mean effects should not be interpreted as independent causal contributions.
-- The dataset has some missing hourly timestamps. Evaluation is performed only where an actual count exists.
+### Final pipeline tuning and untouched test evaluation
 
-## 7. Dataset citation
+The final experiment tunes HGB on **Nov 20–Dec 3, 2012**, using training data strictly before Nov 20. It selects the deeper configuration by MAE, refits it on all data before the test period, and then evaluates all three models on the untouched **Dec 4–31, 2012** test period.
+
+| Final HGB tuning configuration | `max_iter` | `max_leaf_nodes` | `l2_regularization` | MAE | RMSE | Known actuals |
+|---|---:|---:|---:|---:|---:|---:|
+| Compact | 120 | 15 | 1.0 | 60.40 | 90.83 | 335 |
+| Deeper | 200 | 31 | 1.0 | 57.19 | 89.38 | 335 |
+| Regularized | 200 | 15 | 5.0 | 57.23 | 87.47 | 335 |
+
+For each test date, the pipeline produces all 24 hourly predictions before adding that date's observed counts to demand history. Those counts can inform the following date's forecast, matching a rolling day-ahead evaluation. This applies to the HGB and seasonal-naive forecasts; SARIMAX forecasts a full day and extends its filter with that completed day's observations.
+
+The test period contains **672 hourly forecast slots, with known actual counts for 670 hours**; two timestamps have no recorded actual. Missing timestamps remain missing rather than being treated as zero. MAE and RMSE are calculated only for hours with known actual counts.
+
+### Final test results
+
+These metrics evaluate the selected methods on the untouched test period; **they are not used to select the model**. Values below are rounded to two decimals from `artifacts/model_comparison.csv`.
+
+| Model | Test MAE | Test RMSE | Known actuals |
+|---|---:|---:|---:|
+| Same hour last week | 62.88 | 110.18 | 670 |
+| HistGradientBoosting (selected by validation) | 43.68 | 72.27 | 670 |
+| SARIMAX `(1,0,0) × (1,0,0,24)` | 59.63 | 86.76 | 670 |
+
+Runtime values are machine- and environment-dependent. In the final comparison artifact, HGB runtime includes fitting the final estimator and producing rolling test forecasts; baseline runtime covers rolling forecasts; and SARIMAX runtime includes model fitting and test forecasting with daily filter extensions. HGB tuning runtimes cover fitting and evaluating each candidate configuration. The overall pipeline runtime is printed by the script and includes the broader experiment workflow.
+
+## Explainability and observed weather
+
+Explanations follow each model's actual forecasting method:
+
+- **HistGradientBoosting:** The dashboard replaces five historical-demand inputs with their same-weekday-and-hour medians from pre-test history, then recomputes forecasts. It reports the resulting daily/hourly sensitivity and how many hourly forecasts changed. This is a model counterfactual, **not causal attribution**; correlated inputs are changed together.
+- **Same-hour-last-week baseline:** Explanations identify the copied prior-week observation or the applicable fallback.
+- **SARIMAX:** Explanations describe the hourly and daily seasonal demand structure, without attributing forecasts to explicit calendar or weather effects.
+
+The forecasting models exclude realised weather because the dataset does not provide archived weather forecasts that would have been available day-ahead. The dashboard may use observed weather for a **retrospective unusual-day alert** when inspecting a historical test date. Those observations can help contextualize forecast error, but they are not forecasting inputs and do not mean future weather was used to generate predictions. The alert is qualitative; the app does not claim calibrated prediction intervals or statistical confidence.
+
+See [EXPLANATION_METHOD.md](EXPLANATION_METHOD.md) for additional detail on the explanation design and its limits.
+
+## Demo walkthrough
+
+1. Launch the dashboard and select a date from the held-out test period.
+2. Compare the forecast curve with actuals where observations are available.
+3. Review the test MAE/RMSE, forecast total, and three predicted peak hours.
+4. Switch between all three models and inspect each model's explanation.
+5. Open **Model comparison and tuning** to review the saved comparisons and configuration results.
+6. Treat unusual-day notices as retrospective context, and use local station-level information before making operational decisions.
+
+## Limitations
+
+- The dataset contains city-wide totals, not station-level rentals; operational recommendations are prompts, not station-specific dispatch plans.
+- The data cover 2011–2012 and may not represent present-day travel patterns.
+- No archived next-day weather forecast is available, so weather is intentionally omitted from the forecasting models.
+- Counterfactual feature replacement is a local sensitivity analysis. Correlated inputs mean its differences should not be interpreted as independent causal contributions.
+- Some hourly timestamps are missing. Evaluation uses only timestamps with known actual counts.
+- The app does not provide calibrated prediction intervals or statistical confidence scores.
+
+## Dataset citation
 
 Fanaee-T, H. (2013). *Bike Sharing*. UCI Machine Learning Repository. https://doi.org/10.24432/C5W894
 
-Dataset landing page: https://archive.ics.uci.edu/dataset/275/bike+sharing+dataset
-
-## 8. Demo checklist (3–5 minutes)
-
-1. Pick a normal test day and explain the forecast chart and top three peaks.
-2. Switch to the same-hour-last-week baseline; point out the changed predictions and metrics.
-3. Pick a holiday/unusual day and explain the uncertainty warning.
-4. Open the comparison and tuning tables; justify the selected model using measured MAE, RMSE, runtime and simplicity.
-5. Switch among all three models and show the model-specific explanation; for HistGradientBoosting, show the counterfactual validation and explain that it is sensitivity, not causality.
-6. State the leakage policy: only calendar information and demand history available before the forecast day; realised future weather excluded.
-
-**Before recording:** run the experiment, inspect the generated metrics, test the app end-to-end, and make sure the README commands work in a fresh environment. Do not claim a model is best unless the measured test and validation results support that conclusion.
+Dataset page: https://archive.ics.uci.edu/dataset/275/bike+sharing+dataset
