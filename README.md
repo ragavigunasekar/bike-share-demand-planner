@@ -187,6 +187,60 @@ See [EXPLANATION_METHOD.md](EXPLANATION_METHOD.md) for additional detail on the 
 5. Open **Model comparison and tuning** to review the saved comparisons and configuration results.
 6. Treat unusual-day notices as retrospective context, and use local station-level information before making operational decisions.
 
+## Project Screenshots
+
+The screenshots below show the dashboard and its model-specific forecast views.
+
+### Dashboard and forecast
+
+![Dashboard overview showing the HistGradientBoosting forecast view](docs/screenshots/01-dashboard-overview.png)
+
+*Dashboard overview with the selected test date, forecast chart, and app context.*
+
+![Hourly HistGradientBoosting forecast compared with actual rentals](docs/screenshots/02-forecast-vs-actual.png)
+
+*Hourly predicted and observed rentals, with test metrics and predicted peak-hour summary.*
+
+### Explanations and model comparisons
+
+![Peak-hour explanations and dashboard results](docs/screenshots/03-peak-hour-explanations.png)
+
+*Peak-hour table and model explanation for the selected HistGradientBoosting forecast.*
+
+![HistGradientBoosting counterfactual sensitivity explanation](docs/screenshots/04-explainability-counterfactual.png)
+
+*Day-level and peak-hour counterfactual sensitivity; the dashboard explicitly notes this is not causal attribution.*
+
+![Same-hour-last-week baseline forecast](docs/screenshots/05-baseline-comparison.png)
+
+*Baseline forecast compared with actual rentals, with the baseline's test metrics and peak hours.*
+
+![Retrospective holiday and observed-weather notices](docs/screenshots/06-holiday-weather-analysis.png)
+
+*Historical holiday and observed-weather notices. These conditions are retrospective context, not day-ahead forecast inputs.*
+
+![SARIMAX forecast results for a selected test date](docs/screenshots/07-sarimax-results.png)
+
+*SARIMAX forecast and actual rentals, with test metrics and retrospective conditions for the selected date.*
+
+![Model comparison and HGB tuning results in the dashboard](docs/screenshots/08-model-comparison-tuning.png)
+
+*Dashboard comparison table and HGB tuning results.*
+
+### Additional dashboard views
+
+![Peak-hour explanations and validation comparison table](docs/screenshots/09-peak-explanations-and-validation.png)
+
+*Peak-hour explanation alongside the model comparison and tuning panels.*
+
+![Dashboard test-date and forecast-model selector](docs/screenshots/10-forecast-model-selector.png)
+
+*Sidebar controls for choosing a test date and forecast model.*
+
+## Demo Video
+
+The final edited demo video was not attached with the screenshots, so it has not been copied into this repository or assessed for size. **Video link:** pending receipt of the final video and your review. If the file is too large for the repository, see [docs/demo/README.md](docs/demo/README.md) for hosting instructions. No video URL is available yet.
+
 ## Limitations
 
 - The dataset contains city-wide totals, not station-level rentals; operational recommendations are prompts, not station-specific dispatch plans.
